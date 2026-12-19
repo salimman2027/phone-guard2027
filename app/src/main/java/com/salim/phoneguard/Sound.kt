@@ -21,6 +21,13 @@ object Sound {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
+    /** وضع عدم الإزعاج شغال؟ */
+    fun dndOn(ctx: Context): Boolean {
+        val f = ctx.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter
+        return f != android.app.NotificationManager.INTERRUPTION_FILTER_ALL &&
+            f != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    }
+
     private var savedVolume = -1
     private var users = 0
 

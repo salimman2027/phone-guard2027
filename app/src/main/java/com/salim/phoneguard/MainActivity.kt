@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var callNum: TextView
     private lateinit var callSub: TextView
     private lateinit var powerSwitch: Switch
+    private lateinit var ringBox: CheckBox
     private val statusViews = mutableListOf<Pair<TextView, () -> Boolean>>()
     private val accent = Color.parseColor("#0F766E")
     private val ui = Handler(Looper.getMainLooper())
@@ -75,6 +76,7 @@ class MainActivity : Activity() {
         refreshPerms()
         WaListener.instance?.registerCalls()
         Status.update(this)
+        if (::ringBox.isInitialized && ringBox.isChecked != prefs.ringEnabled) ringBox.isChecked = prefs.ringEnabled
         tick = 0
         ui.removeCallbacks(ticker)
         ui.post(ticker)
@@ -317,11 +319,13 @@ class MainActivity : Activity() {
 
         // المكالمات
         section("المكالمات")
-        root.addView(CheckBox(this).apply {
-            text = "رنة مميزة للمكالمات لما الموبايل صامت أو فيبريشن"
+        ringBox = CheckBox(this).apply {
+            text = "رنة مميزة (مرة واحدة) للمكالمات لما الموبايل صامت أو فيبريشن"
             isChecked = prefs.ringEnabled
-            setOnCheckedChangeListener { _, c -> prefs.ringEnabled = c }
-        })
+            setOnCheckedChangeListener { _, c -> prefs.ringEnabled = c; RingTile.refresh(this@MainActivity) }
+        }
+        root.addView(ringBox)
+        root.addView(note("🔕 زرار الباور أو الصوت بيسكّتها. ولو في اجتماع: شغّل «عدم الإزعاج» أو اقفلها من زرار «الرنة المميزة» في القائمة اللي بتنزل من فوق (ضيفه من ✏️ تعديل الأزرار)."))
         root.addView(CheckBox(this).apply {
             text = "شغّل الرنة المميزة دايماً (حتى والصوت شغال)"
             isChecked = prefs.ringAlways

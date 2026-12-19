@@ -78,6 +78,8 @@ object Alerts {
     private fun playThenFinish(ctx: Context, res: Int, done: () -> Unit) {
         val once = AtomicBoolean(false)
         val finish: () -> Unit = { if (once.compareAndSet(false, true)) done() }
+        // في وضع عدم الإزعاج (اجتماع): اهتزاز بس من غير صوت
+        if (Sound.dndOn(ctx)) { finish(); return }
         Sound.play(ctx, res, onDone = finish)
         Handler(Looper.getMainLooper()).postDelayed({ finish() }, 8_000)
     }
