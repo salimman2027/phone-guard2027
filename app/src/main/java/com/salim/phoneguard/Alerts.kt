@@ -72,7 +72,7 @@ object Alerts {
         val nextText = if (prefs.isActiveHour(next)) "التنبيه الجاي الساعة $next:00" else "نشوفك بكرة الساعة ${prefs.fromHour}:00"
         post(ctx, "⛔ خلصت الـ ${prefs.sessionMinutes} دقيقة", "سيب الموبايل دلوقتي 🙏\n$nextText")
         Sound.vibrate(ctx, Sound.END_PATTERN)
-        playThenFinish(ctx, R.raw.end_alert, done)
+        playThenFinish(ctx, R.raw.chime, done)
     }
 
     private fun playThenFinish(ctx: Context, res: Int, done: () -> Unit) {

@@ -67,7 +67,7 @@ object RingPlayer {
 
     private fun playOnce(app: Context) {
         appCtx = app
-        player = Sound.play(app, R.raw.ring, loop = false) { main.post { stopNow() } }
+        player = Sound.play(app, R.raw.chime, loop = false) { main.post { stopNow() } }
         main.postDelayed({ if (player != null) listenForButtons(app) }, 500)
         Sound.vibrate(app, Sound.RING_PATTERN)
         main.removeCallbacks(safetyStop)
