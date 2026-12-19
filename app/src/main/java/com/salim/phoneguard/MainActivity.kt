@@ -31,6 +31,10 @@ class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private lateinit var root: LinearLayout
+    private lateinit var mainScroll: ScrollView
+    private lateinit var settingsScroll: ScrollView
+    private lateinit var permWarn: TextView
+    private var inSettings = false
     private lateinit var card: LinearLayout
     private lateinit var modeText: TextView
     private lateinit var timerText: TextView
@@ -217,21 +221,36 @@ class MainActivity : Activity() {
 
     // ---------- الواجهة ----------
     private fun buildUi() {
-        val scroll = ScrollView(this)
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(24), dp(18), dp(40))
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        scroll.addView(root)
-        setContentView(scroll)
+        val mainRoot = page()
+        mainScroll = ScrollView(this).apply { addView(mainRoot) }
+        root = mainRoot
 
-        root.addView(TextView(this).apply {
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
             text = "⏰ حارس الموبايل"
             textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(accent)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "⚙️"
+            textSize = 30f
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            isClickable = true
+            setOnClickListener { showSettings(true) }
         })
+        root.addView(header)
+
+        permWarn = TextView(this).apply {
+            text = "⚠️ فيه صلاحيات ناقصة — اضغط هنا تكمّلها"
+            textSize = 15f
+            setTextColor(Color.parseColor("#B91C1C"))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.parseColor("#FEE2E2")) }
+            setOnClickListener { showSettings(true) }
+            visibility = View.GONE
+        }
+        root.addView(permWarn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         // كارت الحالة
         card = LinearLayout(this).apply {
@@ -276,7 +295,26 @@ class MainActivity : Activity() {
             renderStatus()
         })
 
-        // الصلاحيات
+        // ===== شاشة الإعدادات =====
+        val setRoot = page()
+        settingsScroll = ScrollView(this).apply { addView(setRoot) }
+        root = setRoot
+        val sh = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        sh.addView(TextView(this).apply {
+            text = "→"
+            textSize = 28f
+            setPadding(dp(4), dp(4), dp(16), dp(4))
+            isClickable = true
+            setOnClickListener { showSettings(false) }
+        })
+        sh.addView(TextView(this).apply {
+            text = "⚙️ الإعدادات"
+            textSize = 24f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(accent)
+        })
+        root.addView(sh)
+
         section("الصلاحيات (اضغط على اللي عليه ❌)")
         permRow("الإشعارات", ::hasNotifPerm) {
             if (Build.VERSION.SDK_INT >= 33 && "notif2" !in asked) {
@@ -337,6 +375,26 @@ class MainActivity : Activity() {
         root.addView(button("🔔 صوت تنبيه الساعة") { Alerts.hourly(applicationContext, test = true) {} })
         root.addView(button("⛔ صوت «سيب الموبايل»") { Alerts.end(applicationContext, test = true) {} })
         root.addView(button("📞 الرنة المميزة") { RingPlayer.test(applicationContext) })
+
+        root = mainRoot
+        setContentView(mainScroll)
+    }
+
+    private fun page() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(24), dp(18), dp(40))
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+    private fun showSettings(on: Boolean) {
+        inSettings = on
+        refreshPerms()
+        setContentView(if (on) settingsScroll else mainScroll)
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (inSettings) showSettings(false) else super.onBackPressed()
     }
 
     // ---------- الكروت الكبيرة ----------
@@ -484,6 +542,8 @@ class MainActivity : Activity() {
     }
 
     private fun refreshPerms() {
+        if (::permWarn.isInitialized)
+            permWarn.visibility = if (statusViews.all { it.second() }) View.GONE else View.VISIBLE
         for ((tv, check) in statusViews) {
             val ok = check()
             tv.text = (if (ok) "✅ " else "❌ ") + (tv.tag as String)
