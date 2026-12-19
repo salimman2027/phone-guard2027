@@ -15,7 +15,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (prefs.isActiveHour()) {
                     val pr = goAsync()
                     Alerts.hourly(ctx.applicationContext) { pr.finish() }
-                }
+                } else Status.update(ctx)
             }
             Scheduler.ACTION_END -> {
                 val pr = goAsync()
@@ -27,7 +27,11 @@ class AlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (Prefs(ctx).enabled) Scheduler.scheduleNextHourly(ctx)
+        val p = Prefs(ctx)
+        if (!p.enabled) return
+        Scheduler.scheduleNextHourly(ctx)
+        if (p.inSession()) Scheduler.scheduleEnd(ctx, ((p.sessionEnd - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(0))
+        Status.update(ctx)
     }
 }
 

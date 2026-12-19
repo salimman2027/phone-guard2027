@@ -28,27 +28,45 @@ object Alerts {
 
     fun whatsappLine(): String {
         val s = WaListener.stats()
-            ?: return "⚠️ فعّل «قراءة الإشعارات» من التطبيق علشان أقدر أعد رسايل الواتس."
-        if (s.messages == 0) return "💬 مفيش رسايل واتس مستنية رد 👌"
-        val names = s.names.take(5).joinToString("، ")
-        val more = if (s.names.size > 5) " و${s.names.size - 5} غيرهم" else ""
-        return "💬 عندك ${s.messages} رسالة واتس من ${s.chats} محادثة لسه مارديتش عليها\n($names$more)"
+            ?: return "⚠️ «قراءة الإشعارات» مش متفعلة، فمش قادر أعد رسايل الواتس. افتح التطبيق وفعّلها."
+        val sb = StringBuilder()
+        if (s.messages == 0) sb.append("💬 مفيش رسايل واتس مستنية رد 👌")
+        else {
+            val names = s.names.take(5).joinToString("، ")
+            val more = if (s.names.size > 5) " و${s.names.size - 5} غيرهم" else ""
+            sb.append("💬 عندك ${s.messages} رسالة واتس من ${s.chats} محادثة لسه مارديتش عليها\n($names$more)")
+        }
+        if (s.others.isNotEmpty()) {
+            val total = s.others.values.sum()
+            val list = s.others.entries.sortedByDescending { it.value }.take(4)
+                .joinToString("، ") { "${it.key} ${it.value}" }
+            sb.append("\n🔔 وكمان $total إشعار تاني: $list")
+        }
+        return sb.toString()
     }
 
     /** تنبيه رأس الساعة */
-    fun hourly(ctx: Context, done: () -> Unit) {
+    fun hourly(ctx: Context, test: Boolean = false, done: () -> Unit) {
         val prefs = Prefs(ctx)
         val mins = prefs.sessionMinutes
         val body = whatsappLine() + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
-        post(ctx, "⏰ وقت الموبايل", body)
-        Scheduler.scheduleEnd(ctx, mins)
+        post(ctx, if (test) "⏰ وقت الموبايل (تجربة)" else "⏰ وقت الموبايل", body)
+        if (!test) {
+            prefs.sessionEnd = System.currentTimeMillis() + mins * 60_000L
+            Scheduler.scheduleEnd(ctx, mins)
+            Status.update(ctx)
+        }
         Sound.vibrate(ctx, Sound.HOURLY_PATTERN)
         playThenFinish(ctx, R.raw.chime, done)
     }
 
     /** تنبيه انتهاء الربع ساعة */
-    fun end(ctx: Context, done: () -> Unit) {
+    fun end(ctx: Context, test: Boolean = false, done: () -> Unit) {
         val prefs = Prefs(ctx)
+        if (!test) {
+            prefs.sessionEnd = 0L
+            Status.update(ctx)
+        }
         val next = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.get(Calendar.HOUR_OF_DAY)
         val nextText = if (prefs.isActiveHour(next)) "التنبيه الجاي الساعة $next:00" else "نشوفك بكرة الساعة ${prefs.fromHour}:00"
         post(ctx, "⛔ خلصت الـ ${prefs.sessionMinutes} دقيقة", "سيب الموبايل دلوقتي 🙏\n$nextText")

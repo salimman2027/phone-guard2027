@@ -12,7 +12,13 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 
-data class WaStats(val messages: Int, val chats: Int, val names: List<String>)
+data class WaStats(
+    val messages: Int,
+    val chats: Int,
+    val names: List<String>,
+    /** إشعارات من تطبيقات تانية: اسم التطبيق -> العدد */
+    val others: Map<String, Int> = emptyMap()
+)
 
 /**
  * خدمة بتقرا إشعارات واتساب (من غير ما تفتح الرسايل) علشان تعد الرسايل اللي لسه ما اتردش عليها،
@@ -25,6 +31,7 @@ class WaListener : NotificationListenerService() {
         var instance: WaListener? = null
 
         private val WA_PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+        private val IGNORE = setOf("android", "com.android.systemui", "com.android.providers.downloads")
 
         /** null = الخدمة مش متفعلة */
         fun stats(): WaStats? {
@@ -36,9 +43,19 @@ class WaListener : NotificationListenerService() {
             } ?: return WaStats(0, 0, emptyList())
 
             val perChat = LinkedHashMap<String, Int>()
+            val others = LinkedHashMap<String, Int>()
             for (sbn in arr) {
-                if (sbn.packageName !in WA_PACKAGES) continue
                 val n = sbn.notification
+                if (sbn.packageName !in WA_PACKAGES) {
+                    if (sbn.packageName in IGNORE || sbn.packageName == l.packageName) continue
+                    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+                    if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) continue
+                    if (n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
+                    if (!sbn.isClearable) continue
+                    val label = l.appLabel(sbn.packageName, n)
+                    others[label] = (others[label] ?: 0) + 1
+                    continue
+                }
                 if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
                 if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) continue
                 val ex: Bundle = n.extras ?: continue
@@ -51,11 +68,26 @@ class WaListener : NotificationListenerService() {
                 val count = maxOf(msgs?.size ?: 0, n.number, 1)
                 perChat[title] = maxOf(perChat[title] ?: 0, count)
             }
-            return WaStats(perChat.values.sum(), perChat.size, perChat.keys.toList())
+            return WaStats(perChat.values.sum(), perChat.size, perChat.keys.toList(), others)
         }
     }
 
     private var callCallback: Any? = null
+    private val labels = HashMap<String, String>()
+
+    fun appLabel(pkg: String, n: Notification): String = labels.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            try {
+                @Suppress("DEPRECATION")
+                val ai = n.extras?.getParcelable<android.content.pm.ApplicationInfo>("android.appInfo")
+                ai?.loadLabel(packageManager)?.toString() ?: pkg.substringAfterLast('.')
+            } catch (_: Exception) {
+                pkg.substringAfterLast('.')
+            }
+        }
+    }
 
     override fun onListenerConnected() {
         instance = this

@@ -36,6 +36,30 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("ringEnabled", true)
         set(v) = sp.edit().putBoolean("ringEnabled", v).apply()
 
+    /** وقت انتهاء فترة الاستخدام الحالية (0 = مفيش فترة شغالة) */
+    var sessionEnd: Long
+        get() = sp.getLong("sessionEnd", 0L)
+        set(v) = sp.edit().putLong("sessionEnd", v).apply()
+
+    var firstRunDone: Boolean
+        get() = sp.getBoolean("firstRun", false)
+        set(v) = sp.edit().putBoolean("firstRun", v).apply()
+
+    fun inSession(now: Long = System.currentTimeMillis()) = sessionEnd > now
+
+    /** معاد التنبيه الجاي (رأس أقرب ساعة داخل المواعيد) */
+    fun nextAlertAt(now: Long = System.currentTimeMillis()): Long {
+        val c = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        repeat(25) {
+            c.add(Calendar.HOUR_OF_DAY, 1)
+            if (isActiveHour(c.get(Calendar.HOUR_OF_DAY))) return c.timeInMillis
+        }
+        return c.timeInMillis
+    }
+
     fun isActiveHour(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
         val f = fromHour
         val t = toHour
