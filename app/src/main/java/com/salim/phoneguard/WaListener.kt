@@ -1,0 +1,137 @@
+package com.salim.phoneguard
+
+import android.Manifest
+import android.app.Notification
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.service.notification.NotificationListenerService
+import android.telephony.PhoneStateListener
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
+
+data class WaStats(val messages: Int, val chats: Int, val names: List<String>)
+
+/**
+ * خدمة بتقرا إشعارات واتساب (من غير ما تفتح الرسايل) علشان تعد الرسايل اللي لسه ما اتردش عليها،
+ * وكمان بتفضل شغالة في الخلفية فبنستخدمها نراقب المكالمات الواردة.
+ */
+class WaListener : NotificationListenerService() {
+
+    companion object {
+        @Volatile
+        var instance: WaListener? = null
+
+        private val WA_PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+
+        /** null = الخدمة مش متفعلة */
+        fun stats(): WaStats? {
+            val l = instance ?: return null
+            val arr = try {
+                l.activeNotifications
+            } catch (_: Exception) {
+                return null
+            } ?: return WaStats(0, 0, emptyList())
+
+            val perChat = LinkedHashMap<String, Int>()
+            for (sbn in arr) {
+                if (sbn.packageName !in WA_PACKAGES) continue
+                val n = sbn.notification
+                if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+                if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) continue
+                val ex: Bundle = n.extras ?: continue
+                val title = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+                    ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim()
+                if (title.isNullOrEmpty() || title == "WhatsApp" || title == "WhatsApp Business") continue
+
+                @Suppress("DEPRECATION")
+                val msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+                val count = maxOf(msgs?.size ?: 0, n.number, 1)
+                perChat[title] = maxOf(perChat[title] ?: 0, count)
+            }
+            return WaStats(perChat.values.sum(), perChat.size, perChat.keys.toList())
+        }
+    }
+
+    private var callCallback: Any? = null
+
+    override fun onListenerConnected() {
+        instance = this
+        registerCalls()
+    }
+
+    override fun onListenerDisconnected() {
+        instance = null
+        unregisterCalls()
+        try {
+            requestRebind(ComponentName(this, WaListener::class.java))
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onDestroy() {
+        instance = null
+        unregisterCalls()
+        super.onDestroy()
+    }
+
+    /** مراقبة حالة المكالمات (رن / رد / قفل) */
+    fun registerCalls() {
+        if (callCallback != null) return
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        val tm = getSystemService(TelephonyManager::class.java) ?: return
+        try {
+            callCallback = if (Build.VERSION.SDK_INT >= 31) {
+                registerModern(tm)
+            } else {
+                val l = object : PhoneStateListener() {
+                    @Suppress("OVERRIDE_DEPRECATION")
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
+                        RingPlayer.onCallState(this@WaListener, state)
+                    }
+                }
+                @Suppress("DEPRECATION")
+                tm.listen(l, PhoneStateListener.LISTEN_CALL_STATE)
+                l
+            }
+        } catch (_: Exception) {
+            callCallback = null
+        }
+    }
+
+    @RequiresApi(31)
+    private fun registerModern(tm: TelephonyManager): Any {
+        val cb = CallCb(this)
+        tm.registerTelephonyCallback(mainExecutor, cb)
+        return cb
+    }
+
+    @RequiresApi(31)
+    private fun unregisterModern(tm: TelephonyManager, cb: Any) {
+        tm.unregisterTelephonyCallback(cb as TelephonyCallback)
+    }
+
+    private fun unregisterCalls() {
+        val cb = callCallback ?: return
+        val tm = getSystemService(TelephonyManager::class.java) ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && cb !is PhoneStateListener) {
+                unregisterModern(tm, cb)
+            } else if (cb is PhoneStateListener) {
+                @Suppress("DEPRECATION")
+                tm.listen(cb, PhoneStateListener.LISTEN_NONE)
+            }
+        } catch (_: Exception) {
+        }
+        callCallback = null
+    }
+}
+
+@RequiresApi(31)
+private class CallCb(val svc: WaListener) : TelephonyCallback(), TelephonyCallback.CallStateListener {
+    override fun onCallStateChanged(state: Int) {
+        RingPlayer.onCallState(svc, state)
+    }
+}
