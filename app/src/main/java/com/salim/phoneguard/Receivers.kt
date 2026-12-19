@@ -17,6 +17,10 @@ class AlarmReceiver : BroadcastReceiver() {
                     Alerts.hourly(ctx.applicationContext) { pr.finish() }
                 } else Status.update(ctx)
             }
+            Scheduler.ACTION_REPORT -> {
+                Scheduler.scheduleReport(ctx)
+                Alerts.report(ctx.applicationContext)
+            }
             Scheduler.ACTION_END -> {
                 val pr = goAsync()
                 Alerts.end(ctx.applicationContext) { pr.finish() }
@@ -30,8 +34,17 @@ class BootReceiver : BroadcastReceiver() {
         val p = Prefs(ctx)
         if (!p.enabled) return
         Scheduler.scheduleNextHourly(ctx)
+        Scheduler.scheduleReport(ctx)
         if (p.inSession()) Scheduler.scheduleEnd(ctx, ((p.sessionEnd - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(0))
         Status.update(ctx)
+    }
+}
+
+/** زراير +10 / +15 / +30 في إشعار انتهاء المهلة */
+class ExtendReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val m = intent.getIntExtra("m", 0)
+        if (m > 0) Alerts.extend(ctx.applicationContext, m)
     }
 }
 

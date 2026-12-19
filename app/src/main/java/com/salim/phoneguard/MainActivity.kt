@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var waSub: TextView
     private lateinit var callNum: TextView
     private lateinit var callSub: TextView
+    private lateinit var useNum: TextView
+    private lateinit var useSub: TextView
+    private lateinit var extInfo: TextView
     private lateinit var powerSwitch: Switch
     private lateinit var ringBox: CheckBox
     private val statusViews = mutableListOf<Pair<TextView, () -> Boolean>>()
@@ -72,6 +75,7 @@ class MainActivity : Activity() {
             prefs.enabled = true
             Scheduler.scheduleNextHourly(this)
         }
+        if (prefs.enabled) Scheduler.scheduleReport(this)
         buildUi()
     }
 
@@ -272,6 +276,30 @@ class MainActivity : Activity() {
         val cl = bigCard("#B91C1C", "📞 مكالمات فايتة") { showCallDetails() }
         callNum = cl.second; callSub = cl.third
         root.addView(cl.first, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val us = bigCard("#6D28D9", "📱 استخدامك النهارده") { showHistory() }
+        useNum = us.second; useSub = us.third
+        root.addView(us.first, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        // التمديد
+        root.addView(TextView(this).apply {
+            text = "⏱️ محتاج وقت زيادة؟ (بيتحسب عليك)"
+            textSize = 16f; setTextColor(accent); setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(16), 0, dp(4))
+        })
+        val extRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (m in listOf(10, 15, 30)) {
+            extRow.addView(Button(this).apply {
+                text = "+$m د"; textSize = 17f; isAllCaps = false
+                setOnClickListener {
+                    Alerts.extend(applicationContext, m)
+                    renderStatus(); renderCards()
+                    Toast.makeText(this@MainActivity, "اتمدد $m دقيقة ⏱️", Toast.LENGTH_SHORT).show()
+                }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(extRow)
+        extInfo = TextView(this).apply { textSize = 14f; setTextColor(Color.DKGRAY); gravity = Gravity.CENTER }
+        root.addView(extInfo)
 
         powerSwitch = Switch(this).apply {
             text = "تشغيل الحارس"
@@ -281,7 +309,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on ->
                 if (on == prefs.enabled) return@setOnCheckedChangeListener
                 prefs.enabled = on
-                if (on) Scheduler.scheduleNextHourly(this@MainActivity)
+                if (on) { Scheduler.scheduleNextHourly(this@MainActivity); Scheduler.scheduleReport(this@MainActivity) }
                 else { Scheduler.cancelAll(this@MainActivity); prefs.sessionEnd = 0L }
                 Status.update(this@MainActivity)
                 renderStatus()
@@ -346,8 +374,23 @@ class MainActivity : Activity() {
         row.addView(label("من الساعة"))
         row.addView(picker(0, 23, prefs.fromHour) { prefs.fromHour = it; Status.update(this) })
         row.addView(label("  لحد الساعة"))
-        row.addView(picker(0, 23, prefs.toHour) { prefs.toHour = it; Status.update(this) })
+        row.addView(picker(0, 23, prefs.toHour) {
+            prefs.toHour = it; Status.update(this); if (prefs.enabled) Scheduler.scheduleReport(this)
+        })
         root.addView(row)
+
+        root.addView(note("🎯 هدفك اليومي (أقصى وقت استخدام في اليوم). آخر اليوم هيجيلك تقرير: حققته ولا لأ."))
+        val tgtValues = (2..40).map { it * 15 }   // من 30 دقيقة لـ 10 ساعات
+        val rowT = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        rowT.addView(label("الهدف"))
+        rowT.addView(NumberPicker(this).apply {
+            minValue = 0; maxValue = tgtValues.size - 1
+            displayedValues = tgtValues.map { Usage.dur(it * 60L) }.toTypedArray()
+            value = tgtValues.indexOfFirst { it >= Usage.target(this@MainActivity) }.coerceAtLeast(0)
+            setOnValueChangedListener { _, _, v -> Usage.setTarget(this@MainActivity, tgtValues[v]) }
+        })
+        rowT.addView(label("في اليوم"))
+        root.addView(rowT)
 
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         row2.addView(label("مدة الاستخدام"))
@@ -426,6 +469,14 @@ class MainActivity : Activity() {
     }
 
     private fun renderCards() {
+        val used = Usage.todaySec(this)
+        val tgt = Usage.target(this) * 60L
+        useNum.text = Usage.dur(used)
+        useSub.text = if (used <= tgt) "من هدف ${Usage.dur(tgt)} — فاضل ${Usage.dur(tgt - used)}"
+        else "عديت الهدف (${Usage.dur(tgt)}) بـ ${Usage.dur(used - tgt)} ❌"
+        if (WaListener.instance == null) useSub.text = "فعّل «قراءة الإشعارات» علشان أحسب وقت الاستخدام"
+        val (ext, extMin) = Usage.extToday(this)
+        extInfo.text = if (ext == 0) "ما مددتش ولا مرة النهارده 👌" else "مددت النهارده $ext مرة ($extMin دقيقة)"
         val s = WaListener.stats()
         if (s == null) {
             waNum.text = "؟"; waSub.text = "فعّل «قراءة الإشعارات» علشان أعد الرسايل"
@@ -519,6 +570,21 @@ class MainActivity : Activity() {
             s.others.entries.sortedByDescending { it.value }.forEach { rows += listRow(it.key, "", it.value.toString(), null) }
         }
         showList("💬 محادثات مستنية رد", rows, "مفيش رسايل مستنية رد 👌")
+    }
+
+    private fun showHistory() {
+        val rows = Usage.history(this, 7).map { d ->
+            val ok = d.usageSec <= d.targetMin * 60L
+            val isToday = d.day == Usage.dayKey()
+            val mark = if (isToday) "⏳" else if (d.usageSec == 0L) "—" else if (ok) "✅" else "❌"
+            val ext = if (d.ext > 0) " • مددت ${d.ext} مرة (${d.extMin} د)" else ""
+            listRow(
+                (if (isToday) "النهارده" else d.label),
+                "استخدام ${Usage.dur(d.usageSec)} من هدف ${Usage.dur(d.targetMin * 60L)}$ext",
+                mark, null
+            )
+        }
+        showList("📊 آخر 7 أيام", rows, "")
     }
 
     private fun openWhatsApp() {

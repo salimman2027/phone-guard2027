@@ -50,7 +50,7 @@ object Alerts {
         val prefs = Prefs(ctx)
         val mins = prefs.sessionMinutes
         val calls = Calls.line(ctx)?.let { "\n$it" } ?: ""
-        val body = whatsappLine() + calls + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
+        val body = whatsappLine() + calls + "\n" + Usage.line(ctx) + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
         post(ctx, if (test) "⏰ وقت الموبايل (تجربة)" else "⏰ وقت الموبايل", body)
         if (!test) {
             prefs.sessionEnd = System.currentTimeMillis() + mins * 60_000L
@@ -70,7 +70,9 @@ object Alerts {
         }
         val next = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.get(Calendar.HOUR_OF_DAY)
         val nextText = if (prefs.isActiveHour(next)) "التنبيه الجاي الساعة $next:00" else "نشوفك بكرة الساعة ${prefs.fromHour}:00"
-        post(ctx, "⛔ خلصت الـ ${prefs.sessionMinutes} دقيقة", "سيب الموبايل دلوقتي 🙏\n$nextText")
+        val (ext, extMin) = Usage.extToday(ctx)
+        val extText = if (ext > 0) "\n⏱️ مددت النهارده $ext مرة ($extMin دقيقة)" else ""
+        post(ctx, "⛔ خلصت المهلة — سيب الموبايل", "من فضلك اترك الموبايل 🙏\n${Usage.line(ctx)}$extText\n$nextText", withExtend = true)
         // اهتزاز + صوت بيقول «من فضلك اترك الموبايل» بدل النغمة
         Sound.vibrate(ctx, Sound.END_PATTERN)
         if (Sound.dndOn(ctx)) {
@@ -89,7 +91,36 @@ object Alerts {
         Handler(Looper.getMainLooper()).postDelayed({ finish() }, 8_000)
     }
 
-    private fun post(ctx: Context, title: String, body: String) {
+    /** تمديد وقت الاستخدام (بيتحسب عليك) */
+    fun extend(ctx: Context, minutes: Int) {
+        val p = Prefs(ctx)
+        if (!p.enabled) { p.enabled = true; Scheduler.scheduleNextHourly(ctx) }
+        val now = System.currentTimeMillis()
+        p.sessionEnd = maxOf(now, p.sessionEnd) + minutes * 60_000L
+        Scheduler.scheduleEndAt(ctx, p.sessionEnd)
+        Usage.recordExtension(ctx, minutes)
+        ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+        Status.update(ctx)
+    }
+
+    /** تقرير آخر اليوم */
+    fun report(ctx: Context) {
+        val now = System.currentTimeMillis()
+        Usage.snapshotTarget(ctx, now)
+        val d = Usage.day(ctx, now)
+        val ok = d.usageSec <= d.targetMin * 60L
+        val diff = kotlin.math.abs(d.targetMin * 60L - d.usageSec)
+        val verdict = if (ok) "✅ حققت الهدف! وفّرت ${Usage.dur(diff)} 👏" else "❌ ما حققتش الهدف — زودت ${Usage.dur(diff)}"
+        val ext = if (d.ext > 0) "\n⏱️ مددت ${d.ext} مرة (${d.extMin} دقيقة)" else "\n⏱️ ما مددتش ولا مرة 👌"
+        post(
+            ctx, "📊 تقرير النهارده",
+            "📱 استخدامك الفعلي: ${Usage.dur(d.usageSec)}\n🎯 الهدف: ${Usage.dur(d.targetMin * 60L)}\n$verdict$ext",
+            id = 101
+        )
+        Sound.vibrate(ctx, Sound.HOURLY_PATTERN)
+    }
+
+    private fun post(ctx: Context, title: String, body: String, withExtend: Boolean = false, id: Int = NOTIF_ID) {
         ensureChannel(ctx)
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java),
@@ -104,9 +135,15 @@ object Alerts {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .build()
+        if (withExtend) {
+            for (m in listOf(10, 15, 30)) {
+                val i = Intent(ctx, ExtendReceiver::class.java).putExtra("m", m)
+                val pi = PendingIntent.getBroadcast(ctx, 50 + m, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                n.addAction(0, "+$m د", pi)
+            }
+        }
         try {
-            ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
+            ctx.getSystemService(NotificationManager::class.java).notify(id, n.build())
         } catch (_: SecurityException) {
         }
     }

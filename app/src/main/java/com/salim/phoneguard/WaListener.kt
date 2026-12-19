@@ -106,14 +106,47 @@ class WaListener : NotificationListenerService() {
         }
     }
 
+    private var screenRx: android.content.BroadcastReceiver? = null
+
     override fun onListenerConnected() {
         instance = this
         registerCalls()
+        registerScreen()
+    }
+
+    /** حساب وقت الاستخدام: فتح القفل -> قفل الشاشة */
+    private fun registerScreen() {
+        if (screenRx != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                when (i.action) {
+                    android.content.Intent.ACTION_USER_PRESENT -> Usage.onUnlock(c)
+                    android.content.Intent.ACTION_SCREEN_OFF -> Usage.onScreenOff(c)
+                    android.content.Intent.ACTION_SCREEN_ON -> Usage.syncNow(c)
+                }
+            }
+        }
+        val f = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_USER_PRESENT)
+            addAction(android.content.Intent.ACTION_SCREEN_OFF)
+            addAction(android.content.Intent.ACTION_SCREEN_ON)
+        }
+        try {
+            androidx.core.content.ContextCompat.registerReceiver(this, r, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+            screenRx = r
+        } catch (_: Exception) {}
+        Usage.syncNow(this)
+    }
+
+    private fun unregisterScreen() {
+        screenRx?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        screenRx = null
     }
 
     override fun onListenerDisconnected() {
         instance = null
         unregisterCalls()
+        unregisterScreen()
         try {
             requestRebind(ComponentName(this, WaListener::class.java))
         } catch (_: Exception) {
@@ -123,6 +156,7 @@ class WaListener : NotificationListenerService() {
     override fun onDestroy() {
         instance = null
         unregisterCalls()
+        unregisterScreen()
         super.onDestroy()
     }
 

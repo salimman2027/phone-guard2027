@@ -10,6 +10,20 @@ import java.util.Calendar
 object Scheduler {
     const val ACTION_HOURLY = "com.salim.phoneguard.HOURLY"
     const val ACTION_END = "com.salim.phoneguard.END"
+    const val ACTION_REPORT = "com.salim.phoneguard.REPORT"
+
+    /** تقرير اليوم: آخر ساعة في المواعيد الدقيقة 59 */
+    fun scheduleReport(ctx: Context) {
+        val p = Prefs(ctx)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, p.toHour); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
+        setExact(ctx, cal.timeInMillis, ACTION_REPORT, 3)
+    }
+
+    fun scheduleEndAt(ctx: Context, at: Long) = setExact(ctx, at, ACTION_END, 2)
 
     /** التنبيه الجاي على رأس الساعة الجاية */
     fun scheduleNextHourly(ctx: Context) {
@@ -30,6 +44,7 @@ object Scheduler {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.cancel(pi(ctx, ACTION_HOURLY, 1))
         am.cancel(pi(ctx, ACTION_END, 2))
+        am.cancel(pi(ctx, ACTION_REPORT, 3))
     }
 
     fun canExact(ctx: Context): Boolean {

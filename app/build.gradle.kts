@@ -11,8 +11,8 @@ android {
         applicationId = "com.salim.phoneguard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
     }
 
     // مفتاح توقيع ثابت علشان التحديثات تتركب فوق النسخة القديمة من غير ما تمسحها
