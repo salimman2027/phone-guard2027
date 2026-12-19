@@ -435,7 +435,14 @@ class MainActivity : Activity() {
         s.chatList.forEach { ch ->
             rows += listRow(ch.title, "${ch.lastText}\n${ago(ch.time)}", ch.count.toString()) {
                 try {
-                    ch.open?.send() ?: openWhatsApp()
+                    val pi = ch.open
+                    if (pi == null) openWhatsApp() else {
+                        val opts = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic()
+                            .setPendingIntentBackgroundActivityStartMode(
+                                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                            ).toBundle() else null
+                        pi.send(this, 0, null, null, null, null, opts)
+                    }
                 } catch (_: Exception) {
                     openWhatsApp()
                 }
