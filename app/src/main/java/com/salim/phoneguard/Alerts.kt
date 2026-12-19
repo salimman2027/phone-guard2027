@@ -68,6 +68,10 @@ object Alerts {
         if (!test) {
             prefs.sessionEnd = 0L
             Status.update(ctx)
+            // الشاشة مقفولة أصلاً = انت سايب الموبايل، مفيش داعي للتنبيه
+            if (!ctx.getSystemService(android.os.PowerManager::class.java).isInteractive) {
+                done(); return
+            }
         }
         val next = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.get(Calendar.HOUR_OF_DAY)
         val nextText = if (prefs.isActiveHour(next)) "التنبيه الجاي الساعة $next:00" else "نشوفك بكرة الساعة ${prefs.fromHour}:00"
