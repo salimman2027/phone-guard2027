@@ -71,8 +71,9 @@ object Alerts {
         val next = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.get(Calendar.HOUR_OF_DAY)
         val nextText = if (prefs.isActiveHour(next)) "التنبيه الجاي الساعة $next:00" else "نشوفك بكرة الساعة ${prefs.fromHour}:00"
         post(ctx, "⛔ خلصت الـ ${prefs.sessionMinutes} دقيقة", "سيب الموبايل دلوقتي 🙏\n$nextText")
+        // اهتزاز بس من غير نغمة
         Sound.vibrate(ctx, Sound.END_PATTERN)
-        playThenFinish(ctx, R.raw.chime, done)
+        Handler(Looper.getMainLooper()).postDelayed({ done() }, Sound.END_PATTERN.sum() + 500)
     }
 
     private fun playThenFinish(ctx: Context, res: Int, done: () -> Unit) {

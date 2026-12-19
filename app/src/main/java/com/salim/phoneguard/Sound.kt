@@ -133,6 +133,7 @@ object Sound {
 
     // أنماط اهتزاز مختلفة لكل تنبيه
     val HOURLY_PATTERN = longArrayOf(0, 300, 150, 300, 150, 700)
-    val END_PATTERN = longArrayOf(0, 800, 200, 800, 200, 800, 200, 1200)
+    // «سيب الموبايل»: اهتزاز طويل وواضح لأنه من غير صوت
+    val END_PATTERN = longArrayOf(0, 800, 200, 800, 200, 800, 200, 1200, 600, 800, 200, 800, 200, 1500)
     val RING_PATTERN = longArrayOf(0, 200, 100, 200, 100, 200, 900)
 }

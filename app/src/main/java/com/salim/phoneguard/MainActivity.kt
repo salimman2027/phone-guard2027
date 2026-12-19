@@ -373,7 +373,7 @@ class MainActivity : Activity() {
         // تجربة
         section("جرّب الأصوات")
         root.addView(button("🔔 صوت تنبيه الساعة") { Alerts.hourly(applicationContext, test = true) {} })
-        root.addView(button("⛔ صوت «سيب الموبايل»") { Alerts.end(applicationContext, test = true) {} })
+        root.addView(button("⛔ اهتزاز «سيب الموبايل»") { Alerts.end(applicationContext, test = true) {} })
         root.addView(button("📞 الرنة المميزة") { RingPlayer.test(applicationContext) })
 
         root = mainRoot
