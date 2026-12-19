@@ -12,12 +12,21 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 
+data class ChatInfo(
+    val title: String,
+    val count: Int,
+    val lastText: String,
+    val time: Long,
+    val open: android.app.PendingIntent?
+)
+
 data class WaStats(
     val messages: Int,
     val chats: Int,
     val names: List<String>,
     /** إشعارات من تطبيقات تانية: اسم التطبيق -> العدد */
-    val others: Map<String, Int> = emptyMap()
+    val others: Map<String, Int> = emptyMap(),
+    val chatList: List<ChatInfo> = emptyList()
 )
 
 /**
@@ -43,6 +52,7 @@ class WaListener : NotificationListenerService() {
             } ?: return WaStats(0, 0, emptyList())
 
             val perChat = LinkedHashMap<String, Int>()
+            val infos = LinkedHashMap<String, ChatInfo>()
             val others = LinkedHashMap<String, Int>()
             for (sbn in arr) {
                 val n = sbn.notification
@@ -67,8 +77,15 @@ class WaListener : NotificationListenerService() {
                 val msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
                 val count = maxOf(msgs?.size ?: 0, n.number, 1)
                 perChat[title] = maxOf(perChat[title] ?: 0, count)
+                val last = (msgs?.lastOrNull() as? Bundle)?.getCharSequence("text")
+                    ?: ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""
+                val old = infos[title]
+                if (old == null || old.count < count) {
+                    infos[title] = ChatInfo(title, count, last.toString(), sbn.postTime, n.contentIntent)
+                }
             }
-            return WaStats(perChat.values.sum(), perChat.size, perChat.keys.toList(), others)
+            return WaStats(perChat.values.sum(), perChat.size, perChat.keys.toList(), others,
+                infos.values.sortedByDescending { it.time })
         }
     }
 

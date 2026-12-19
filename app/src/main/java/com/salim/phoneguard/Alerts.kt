@@ -49,7 +49,8 @@ object Alerts {
     fun hourly(ctx: Context, test: Boolean = false, done: () -> Unit) {
         val prefs = Prefs(ctx)
         val mins = prefs.sessionMinutes
-        val body = whatsappLine() + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
+        val calls = Calls.line(ctx)?.let { "\n$it" } ?: ""
+        val body = whatsappLine() + calls + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
         post(ctx, if (test) "⏰ وقت الموبايل (تجربة)" else "⏰ وقت الموبايل", body)
         if (!test) {
             prefs.sessionEnd = System.currentTimeMillis() + mins * 60_000L

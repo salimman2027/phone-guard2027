@@ -35,7 +35,10 @@ class MainActivity : Activity() {
     private lateinit var modeText: TextView
     private lateinit var timerText: TextView
     private lateinit var subText: TextView
-    private lateinit var msgText: TextView
+    private lateinit var waNum: TextView
+    private lateinit var waSub: TextView
+    private lateinit var callNum: TextView
+    private lateinit var callSub: TextView
     private lateinit var powerSwitch: Switch
     private val statusViews = mutableListOf<Pair<TextView, () -> Boolean>>()
     private val accent = Color.parseColor("#0F766E")
@@ -49,7 +52,7 @@ class MainActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             renderStatus()
-            if (tick++ % 5 == 0) msgText.text = Alerts.whatsappLine()
+            if (tick++ % 5 == 0) renderCards()
             ui.postDelayed(this, 1000)
         }
     }
@@ -110,6 +113,10 @@ class MainActivity : Activity() {
             !hasPhonePerm() && "phone" !in asked -> {
                 asked += "phone"
                 requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 2)
+            }
+            !Calls.has(this) && "calllog" !in asked -> {
+                asked += "calllog"
+                requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), 3)
             }
             !hasListener() && "listener" !in asked -> {
                 asked += "listener"
@@ -237,14 +244,13 @@ class MainActivity : Activity() {
         card.addView(modeText); card.addView(timerText); card.addView(subText)
         root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
-        // الرسايل
-        msgText = TextView(this).apply {
-            textSize = 15f
-            setTextColor(Color.parseColor("#111827"))
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor("#ECFDF5")) }
-        }
-        root.addView(msgText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        // كارت الواتس وكارت المكالمات
+        val wa = bigCard("#128C7E", "💬 رسايل الواتس") { showWaDetails() }
+        waNum = wa.second; waSub = wa.third
+        root.addView(wa.first, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val cl = bigCard("#B91C1C", "📞 مكالمات فايتة") { showCallDetails() }
+        callNum = cl.second; callSub = cl.third
+        root.addView(cl.first, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         powerSwitch = Switch(this).apply {
             text = "تشغيل الحارس"
@@ -276,6 +282,11 @@ class MainActivity : Activity() {
             } else openAppInfo()
         }
         permRow("قراءة إشعارات الواتس (لعد الرسايل)", ::hasListener) { showListenerHelp() }
+        permRow("سجل المكالمات (للمكالمات الفايتة)", { Calls.has(this) }) {
+            if ("calllog2" !in asked) {
+                asked += "calllog2"; requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), 3)
+            } else openAppInfo()
+        }
         permRow("حالة المكالمات (للرنة المميزة)", ::hasPhonePerm) {
             if ("phone2" !in asked) {
                 asked += "phone2"; requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 2)
@@ -322,6 +333,143 @@ class MainActivity : Activity() {
         root.addView(button("🔔 صوت تنبيه الساعة") { Alerts.hourly(applicationContext, test = true) {} })
         root.addView(button("⛔ صوت «سيب الموبايل»") { Alerts.end(applicationContext, test = true) {} })
         root.addView(button("📞 الرنة المميزة") { RingPlayer.test(applicationContext) })
+    }
+
+    // ---------- الكروت الكبيرة ----------
+    private fun bigCard(color: String, title: String, onClick: () -> Unit): Triple<LinearLayout, TextView, TextView> {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(20), dp(16), dp(16))
+            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.parseColor(color)) }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        c.addView(TextView(this).apply {
+            text = title; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val num = TextView(this).apply {
+            text = "…"; textSize = 64f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val sub = TextView(this).apply { textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+        c.addView(num); c.addView(sub)
+        c.addView(TextView(this).apply {
+            text = "اضغط للتفاصيل ‹"; textSize = 13f; setTextColor(Color.parseColor("#E5E7EB"))
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
+        })
+        return Triple(c, num, sub)
+    }
+
+    private fun renderCards() {
+        val s = WaListener.stats()
+        if (s == null) {
+            waNum.text = "؟"; waSub.text = "فعّل «قراءة الإشعارات» علشان أعد الرسايل"
+        } else {
+            waNum.text = s.messages.toString()
+            waSub.text = if (s.messages == 0) "مفيش رسايل مستنية رد 👌"
+            else "رسالة من ${s.chats} محادثة لسه مارديتش عليها"
+        }
+        val calls = Calls.unreturned(this)
+        if (calls == null) {
+            callNum.text = "؟"; callSub.text = "اسمح بـ«سجل المكالمات» علشان أعد المكالمات الفايتة"
+        } else {
+            val total = calls.sumOf { it.count }
+            callNum.text = total.toString()
+            callSub.text = if (total == 0) "مفيش مكالمات فايتة آخر 24 ساعة 👌"
+            else "مكالمة فايتة من ${calls.size} شخص لسه مارجعتلهمش"
+        }
+    }
+
+    private fun ago(t: Long): String {
+        val m = ((System.currentTimeMillis() - t) / 60_000L).coerceAtLeast(0)
+        return when {
+            m < 1 -> "دلوقتي"
+            m < 60 -> "من $m دقيقة"
+            else -> "الساعة ${Status.hhmm(t)}"
+        }
+    }
+
+    private fun listRow(title: String, sub: String, badge: String, onClick: (() -> Unit)?): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            if (onClick != null) { isClickable = true; setOnClickListener { onClick() } }
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(this).apply {
+            text = title; textSize = 17f; setTextColor(Color.parseColor("#111827")); setTypeface(typeface, Typeface.BOLD)
+        })
+        if (sub.isNotEmpty()) texts.addView(TextView(this).apply {
+            text = sub; textSize = 14f; setTextColor(Color.DKGRAY); maxLines = 2
+        })
+        row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        if (badge.isNotEmpty()) row.addView(TextView(this).apply {
+            text = badge; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(accent) }
+        })
+        return row
+    }
+
+    private fun showList(title: String, rows: List<View>, empty: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        if (rows.isEmpty()) box.addView(TextView(this).apply {
+            text = empty; textSize = 16f; setPadding(dp(20), dp(20), dp(20), dp(20)); gravity = Gravity.CENTER
+        })
+        rows.forEach { box.addView(it) }
+        val sv = ScrollView(this).apply { addView(box) }
+        AlertDialog.Builder(this).setTitle(title).setView(sv).setPositiveButton("قفل", null).show()
+    }
+
+    private fun showWaDetails() {
+        val s = WaListener.stats()
+        if (s == null) { showListenerHelp(); return }
+        val rows = mutableListOf<View>()
+        s.chatList.forEach { ch ->
+            rows += listRow(ch.title, "${ch.lastText}\n${ago(ch.time)}", ch.count.toString()) {
+                try {
+                    ch.open?.send() ?: openWhatsApp()
+                } catch (_: Exception) {
+                    openWhatsApp()
+                }
+            }
+        }
+        if (s.others.isNotEmpty()) {
+            rows += TextView(this).apply {
+                text = "🔔 إشعارات تانية"; textSize = 16f; setTextColor(accent); setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(16), dp(16), dp(16), dp(4))
+            }
+            s.others.entries.sortedByDescending { it.value }.forEach { rows += listRow(it.key, "", it.value.toString(), null) }
+        }
+        showList("💬 محادثات مستنية رد", rows, "مفيش رسايل مستنية رد 👌")
+    }
+
+    private fun openWhatsApp() {
+        val i = packageManager.getLaunchIntentForPackage("com.whatsapp")
+            ?: packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
+        if (i != null) startActivity(i)
+    }
+
+    private fun showCallDetails() {
+        val calls = Calls.unreturned(this)
+        if (calls == null) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), 3); return
+        }
+        val rows = calls.map { c ->
+            val numLine = if (c.name != c.number && c.number.isNotEmpty()) "${c.number} • " else ""
+            listRow(c.name, numLine + ago(c.time) + "  (اضغط للاتصال)", if (c.count > 1) "×${c.count}" else "") {
+                if (c.number.isNotEmpty())
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${c.number}")))
+            }
+        }
+        showList("📞 مكالمات فايتة لسه مارجعتش عليها", rows, "مفيش مكالمات فايتة آخر 24 ساعة 👌")
     }
 
     private fun refreshPerms() {
