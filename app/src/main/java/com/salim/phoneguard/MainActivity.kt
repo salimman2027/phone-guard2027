@@ -375,6 +375,7 @@ class MainActivity : Activity() {
         root.addView(button("🔔 صوت تنبيه الساعة") { Alerts.hourly(applicationContext, test = true) {} })
         root.addView(button("⛔ اهتزاز «سيب الموبايل»") { Alerts.end(applicationContext, test = true) {} })
         root.addView(button("📞 الرنة المميزة") { RingPlayer.test(applicationContext) })
+        root.addView(note("🗣️ تنبيه «اترك الموبايل» بيتقال بصوت عربي. لو سمعت نغمة بدل الكلام، نزّل اللغة العربية من: الإعدادات ← الإدارة العامة ← تحويل النص إلى كلام."))
 
         root = mainRoot
         setContentView(mainScroll)

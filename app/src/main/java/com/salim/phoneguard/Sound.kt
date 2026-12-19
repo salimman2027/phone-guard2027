@@ -16,7 +16,7 @@ import android.os.VibratorManager
  */
 object Sound {
 
-    private val alarmAttrs: AudioAttributes = AudioAttributes.Builder()
+    val alarmAttrs: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
@@ -33,7 +33,7 @@ object Sound {
 
     /** يرفع صوت المنبّه مؤقتاً لو كان واطي، ويرجعه بعد ما الصوت يخلص */
     @Synchronized
-    private fun boostVolume(ctx: Context) {
+    fun boostVolume(ctx: Context) {
         val am = ctx.getSystemService(AudioManager::class.java)
         users++
         if (users > 1) return
@@ -51,7 +51,7 @@ object Sound {
     }
 
     @Synchronized
-    private fun restoreVolume(ctx: Context) {
+    fun restoreVolume(ctx: Context) {
         users = (users - 1).coerceAtLeast(0)
         if (users > 0) return
         if (savedVolume >= 0) {
