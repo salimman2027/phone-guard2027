@@ -120,8 +120,8 @@ class WaListener : NotificationListenerService() {
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: android.content.Intent) {
                 when (i.action) {
-                    android.content.Intent.ACTION_USER_PRESENT -> Usage.onUnlock(c)
-                    android.content.Intent.ACTION_SCREEN_OFF -> Usage.onScreenOff(c)
+                    android.content.Intent.ACTION_USER_PRESENT -> { Usage.onUnlock(c); Bank.onUnlock(c) }
+                    android.content.Intent.ACTION_SCREEN_OFF -> { Usage.onScreenOff(c); Bank.onScreenOff(c) }
                     android.content.Intent.ACTION_SCREEN_ON -> Usage.syncNow(c)
                 }
             }

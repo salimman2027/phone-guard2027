@@ -43,6 +43,7 @@ class BootReceiver : BroadcastReceiver() {
 /** زراير +10 / +15 / +30 في إشعار انتهاء المهلة */
 class ExtendReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.getBooleanExtra("bank", false)) { Bank.use(ctx.applicationContext); return }
         val m = intent.getIntExtra("m", 0)
         if (m > 0) Alerts.extend(ctx.applicationContext, m)
     }

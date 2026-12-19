@@ -12,7 +12,7 @@ import java.util.Calendar
 import java.util.concurrent.atomic.AtomicBoolean
 
 object Alerts {
-    private const val CHANNEL = "guard_alerts"
+    const val CHANNEL = "guard_alerts"
     private const val NOTIF_ID = 100
 
     fun ensureChannel(ctx: Context) {
@@ -53,6 +53,7 @@ object Alerts {
         val body = whatsappLine() + calls + "\n" + Usage.line(ctx) + "\n⏳ معاك $mins دقيقة بس تستخدم فيها الموبايل، وبعدها هنبهك تسيبه."
         post(ctx, if (test) "⏰ وقت الموبايل (تجربة)" else "⏰ وقت الموبايل", body)
         if (!test) {
+            Bank.flushPaused(ctx)
             prefs.sessionEnd = System.currentTimeMillis() + mins * 60_000L
             Scheduler.scheduleEnd(ctx, mins)
             Status.update(ctx)

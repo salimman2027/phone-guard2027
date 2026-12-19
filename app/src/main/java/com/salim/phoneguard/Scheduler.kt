@@ -23,6 +23,10 @@ object Scheduler {
         setExact(ctx, cal.timeInMillis, ACTION_REPORT, 3)
     }
 
+    fun cancelEnd(ctx: Context) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(pi(ctx, ACTION_END, 2))
+    }
+
     fun scheduleEndAt(ctx: Context, at: Long) = setExact(ctx, at, ACTION_END, 2)
 
     /** التنبيه الجاي على رأس الساعة الجاية */

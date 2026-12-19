@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var useNum: TextView
     private lateinit var useSub: TextView
     private lateinit var extInfo: TextView
+    private lateinit var bankBtn: Button
     private lateinit var powerSwitch: Switch
     private lateinit var ringBox: CheckBox
     private val statusViews = mutableListOf<Pair<TextView, () -> Boolean>>()
@@ -280,6 +281,21 @@ class MainActivity : Activity() {
         useNum = us.second; useSub = us.third
         root.addView(us.first, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
+        // الرصيد القديم
+        bankBtn = Button(this).apply {
+            textSize = 17f; isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor("#CA8A04")) }
+            visibility = View.GONE
+            setOnClickListener {
+                val m = Bank.minutes(this@MainActivity)
+                Bank.use(applicationContext)
+                renderStatus(); renderCards()
+                Toast.makeText(this@MainActivity, "اتضاف $m دقيقة من رصيدك 💰", Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(bankBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+
         // التمديد
         root.addView(TextView(this).apply {
             text = "⏱️ محتاج وقت زيادة؟ (بيتحسب عليك)"
@@ -475,6 +491,9 @@ class MainActivity : Activity() {
         useSub.text = if (used <= tgt) "من هدف ${Usage.dur(tgt)} — فاضل ${Usage.dur(tgt - used)}"
         else "عديت الهدف (${Usage.dur(tgt)}) بـ ${Usage.dur(used - tgt)} ❌"
         if (WaListener.instance == null) useSub.text = "فعّل «قراءة الإشعارات» علشان أحسب وقت الاستخدام"
+        val bm = Bank.minutes(this)
+        bankBtn.visibility = if (bm > 0) View.VISIBLE else View.GONE
+        bankBtn.text = "💰 ليك $bm دقيقة قديمة — اضغط تستخدمهم"
         val (ext, extMin) = Usage.extToday(this)
         extInfo.text = if (ext == 0) "ما مددتش ولا مرة النهارده 👌" else "مددت النهارده $ext مرة ($extMin دقيقة)"
         val s = WaListener.stats()
