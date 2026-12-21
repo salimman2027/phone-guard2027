@@ -60,6 +60,21 @@ class Prefs(ctx: Context) {
         return c.timeInMillis
     }
 
+    /** فترة الصوت: تنبيه الساعة بيرن بصوت فيها بس، وبرّاها اهتزاز وإشعار */
+    var soundFrom: Int
+        get() = sp.getInt("soundFrom", 8)
+        set(v) = sp.edit().putInt("soundFrom", v).apply()
+
+    var soundTo: Int
+        get() = sp.getInt("soundTo", 17)
+        set(v) = sp.edit().putInt("soundTo", v).apply()
+
+    fun isSoundHour(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
+        val f = soundFrom
+        val t = soundTo
+        return if (f <= t) hour in f..t else (hour >= f || hour <= t)
+    }
+
     fun isActiveHour(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
         val f = fromHour
         val t = toHour

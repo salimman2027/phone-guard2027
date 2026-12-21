@@ -395,6 +395,14 @@ class MainActivity : Activity() {
         })
         root.addView(row)
 
+        root.addView(note("🔊 تنبيه الساعة يرن بصوت في الفترة دي بس، وباقي الوقت يبقى اهتزاز وإشعار من غير صوت:"))
+        val rowS = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        rowS.addView(label("الصوت من"))
+        rowS.addView(picker(0, 23, prefs.soundFrom) { prefs.soundFrom = it })
+        rowS.addView(label("  لحد الساعة"))
+        rowS.addView(picker(0, 23, prefs.soundTo) { prefs.soundTo = it })
+        root.addView(rowS)
+
         root.addView(note("🎯 هدفك اليومي (أقصى وقت استخدام في اليوم). آخر اليوم هيجيلك تقرير: حققته ولا لأ."))
         val tgtValues = (2..40).map { it * 15 }   // من 30 دقيقة لـ 10 ساعات
         val rowT = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }

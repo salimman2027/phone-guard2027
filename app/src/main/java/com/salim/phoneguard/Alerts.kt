@@ -59,6 +59,11 @@ object Alerts {
             Status.update(ctx)
         }
         Sound.vibrate(ctx, Sound.HOURLY_PATTERN)
+        // برّه فترة الصوت: اهتزاز وإشعار بس
+        if (!test && !prefs.isSoundHour()) {
+            Handler(Looper.getMainLooper()).postDelayed({ done() }, Sound.HOURLY_PATTERN.sum() + 500)
+            return
+        }
         playThenFinish(ctx, R.raw.chime, done)
     }
 
