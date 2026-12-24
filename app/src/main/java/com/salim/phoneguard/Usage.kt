@@ -118,6 +118,9 @@ object Usage {
         }
     }
 
+    /** عدّى هدف النهارده؟ */
+    fun overTarget(ctx: Context) = todaySec(ctx) >= target(ctx) * 60L
+
     /** سطر للإشعارات */
     fun line(ctx: Context): String {
         val used = todaySec(ctx)

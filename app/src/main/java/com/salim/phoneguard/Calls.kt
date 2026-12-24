@@ -53,6 +53,28 @@ object Calls {
         return map.values.sortedByDescending { it.time }
     }
 
+    /** في مكالمة دلوقتي؟ (عادية أو واتساب/ماسنجر) */
+    fun inCall(ctx: Context): Boolean {
+        try {
+            if (ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                @Suppress("DEPRECATION")
+                val st = ctx.getSystemService(android.telephony.TelephonyManager::class.java).callState
+                if (st != android.telephony.TelephonyManager.CALL_STATE_IDLE) return true
+            }
+        } catch (_: Exception) {}
+        val mode = ctx.getSystemService(android.media.AudioManager::class.java).mode
+        if (mode == android.media.AudioManager.MODE_IN_CALL ||
+            mode == android.media.AudioManager.MODE_IN_COMMUNICATION) return true
+        // إشعار مكالمة شغالة من أي تطبيق (واتساب، ماسنجر...)
+        val l = WaListener.instance ?: return false
+        return try {
+            l.activeNotifications?.any {
+                it.notification.category == android.app.Notification.CATEGORY_CALL &&
+                    (it.notification.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0
+            } ?: false
+        } catch (_: Exception) { false }
+    }
+
     fun line(ctx: Context): String? {
         val l = unreturned(ctx) ?: return null
         if (l.isEmpty()) return "📞 مفيش مكالمات فايتة مستنية ترجع عليها 👌"

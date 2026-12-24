@@ -210,6 +210,10 @@ class MainActivity : Activity() {
                 val n = prefs.nextAlertAt()
                 Quad("#B45309", "⏳ وقت راحة — سيب الموبايل", fmt(n - now), "التنبيه الجاي الساعة ${Status.hhmm(n)}")
             }
+            Status.Mode.DONE -> Quad(
+                "#7C2D12", "🎯 خلصت وقتك النهارده", Usage.dur(Usage.todaySec(this)),
+                "عديت هدفك، فمفيش تنبيهات «وقت الموبايل» تاني لحد بكرة"
+            )
             Status.Mode.NIGHT -> {
                 val n = prefs.nextAlertAt()
                 Quad("#1E3A8A", "🌙 برة المواعيد", fmt(n - now), "التنبيهات هتبدأ الساعة ${Status.hhmm(n)}")

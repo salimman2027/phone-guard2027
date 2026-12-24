@@ -12,7 +12,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             Scheduler.ACTION_HOURLY -> {
                 Scheduler.scheduleNextHourly(ctx)
-                if (prefs.isActiveHour()) {
+                if (prefs.isActiveHour() && !Usage.overTarget(ctx)) {
                     val pr = goAsync()
                     Alerts.hourly(ctx.applicationContext) { pr.finish() }
                 } else Status.update(ctx)

@@ -14,12 +14,13 @@ object Status {
     private const val CHANNEL = "guard_status"
     private const val ID = 200
 
-    enum class Mode { OFF, SESSION, WAITING, NIGHT }
+    enum class Mode { OFF, SESSION, WAITING, NIGHT, DONE }
 
     fun mode(ctx: Context): Mode {
         val p = Prefs(ctx)
         if (!p.enabled) return Mode.OFF
         if (p.inSession()) return Mode.SESSION
+        if (Usage.overTarget(ctx)) return Mode.DONE
         // لو التنبيه الجاي بعد أكتر من ساعة يبقى إحنا برة المواعيد
         return if (p.nextAlertAt() - System.currentTimeMillis() > 61 * 60_000L) Mode.NIGHT else Mode.WAITING
     }
@@ -64,6 +65,8 @@ object Status {
                     .setWhen(n).setShowWhen(true)
                     .setUsesChronometer(true).setChronometerCountDown(true)
             }
+            Mode.DONE -> b.setContentTitle("🎯 خلصت وقتك النهارده")
+                .setContentText("مفيش تنبيهات تاني لحد بكرة")
             Mode.NIGHT -> b.setContentTitle("🌙 برة المواعيد")
                 .setContentText("التنبيهات هتبدأ الساعة ${hhmm(p.nextAlertAt())}")
             else -> {}
