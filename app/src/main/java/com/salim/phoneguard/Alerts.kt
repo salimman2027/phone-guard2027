@@ -103,6 +103,8 @@ object Alerts {
 
     /** تمديد وقت الاستخدام (بيتحسب عليك) */
     fun extend(ctx: Context, minutes: Int) {
+        Speaker.stop()
+        Sound.cancelVibration(ctx)
         val p = Prefs(ctx)
         if (!p.enabled) { p.enabled = true; Scheduler.scheduleNextHourly(ctx) }
         val now = System.currentTimeMillis()

@@ -12,6 +12,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** ينطق جملة بصوت عربي على قناة المنبه (تشتغل في الصامت). لو مفيش صوت عربي يشغّل النغمة. */
 object Speaker {
+    @Volatile private var stopper: (() -> Unit)? = null
+
+    /** يسكّت الكلام فوراً (مثلاً لما تدوس تمديد) */
+    fun stop() { stopper?.invoke() }
+
     fun say(ctx: Context, text: String, times: Int = 2, done: () -> Unit) {
         val app = ctx.applicationContext
         val main = Handler(Looper.getMainLooper())
@@ -21,16 +26,19 @@ object Speaker {
 
         fun finish(fallback: Boolean) {
             if (!once.compareAndSet(false, true)) return
+            stopper = null
             try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
             if (boosted) Sound.restoreVolume(app)
             if (fallback) Sound.play(app, R.raw.chime) { done() } else done()
         }
 
+        stopper = { main.post { finish(false) } }
         // أمان: لو أي حاجة علّقت
         main.postDelayed({ finish(false) }, 9_000)
 
         tts = TextToSpeech(app) { status ->
             val t = tts
+            if (once.get()) { try { t?.shutdown() } catch (_: Exception) {}; return@TextToSpeech }
             if (status != TextToSpeech.SUCCESS || t == null) { main.post { finish(true) }; return@TextToSpeech }
             val ok = listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar")).any {
                 t.setLanguage(it) >= TextToSpeech.LANG_AVAILABLE

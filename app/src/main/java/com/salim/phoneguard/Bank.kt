@@ -74,6 +74,8 @@ object Bank {
 
     /** استخدم الرصيد (مش بيتحسب تمديد) */
     fun use(ctx: Context) {
+        Speaker.stop()
+        Sound.cancelVibration(ctx)
         val sec = balanceSec(ctx)
         if (sec <= 0) return
         val p = Prefs(ctx)
