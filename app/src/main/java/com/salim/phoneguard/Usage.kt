@@ -26,6 +26,7 @@ object Usage {
 
     // ----- تتبع الشاشة -----
     fun onUnlock(ctx: Context) {
+        if (Nav.active()) return   // وقت الخرايط مش بيتحسب
         val s = sp(ctx)
         if (s.getLong("start", 0L) == 0L) s.edit().putLong("start", System.currentTimeMillis()).apply()
     }

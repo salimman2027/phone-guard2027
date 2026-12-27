@@ -45,6 +45,7 @@ object Bank {
 
     /** فتحت القفل: نكمل المهلة أو نحفظ الباقي رصيد */
     fun onUnlock(ctx: Context) {
+        if (Nav.active()) return   // الخرايط شغالة: المهلة تفضل واقفة
         val s = sp(ctx)
         val rem = s.getLong("pausedRem", 0L)
         val at = s.getLong("pausedAt", 0L)

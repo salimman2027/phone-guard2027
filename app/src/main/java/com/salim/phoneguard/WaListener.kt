@@ -108,8 +108,33 @@ class WaListener : NotificationListenerService() {
 
     private var screenRx: android.content.BroadcastReceiver? = null
 
+    private var navOn = false
+
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {
+        if (sbn != null && Nav.isNav(sbn) && !navOn) {
+            navOn = true
+            // الملاحة بدأت: نوقف عداد الاستخدام والمهلة
+            Usage.onScreenOff(this)
+            Bank.onScreenOff(this)
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: android.service.notification.StatusBarNotification?) {
+        if (sbn != null && Nav.isNav(sbn) && navOn && !Nav.active()) {
+            navOn = false
+            // الملاحة خلصت: لو الشاشة مفتوحة نرجع نعد
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val km = getSystemService(android.app.KeyguardManager::class.java)
+            if (pm.isInteractive && !km.isKeyguardLocked) {
+                Usage.onUnlock(this)
+                Bank.onUnlock(this)
+            }
+        }
+    }
+
     override fun onListenerConnected() {
         instance = this
+        navOn = Nav.active()
         registerCalls()
         registerScreen()
     }

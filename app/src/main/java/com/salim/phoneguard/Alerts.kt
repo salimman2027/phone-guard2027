@@ -60,7 +60,7 @@ object Alerts {
         }
         Sound.vibrate(ctx, Sound.HOURLY_PATTERN)
         // برّه فترة الصوت: اهتزاز وإشعار بس
-        if (!test && (!prefs.isSoundHour() || Calls.inCall(ctx))) {
+        if (!test && (!prefs.isSoundHour() || Calls.inCall(ctx) || Nav.active())) {
             Handler(Looper.getMainLooper()).postDelayed({ done() }, Sound.HOURLY_PATTERN.sum() + 500)
             return
         }
@@ -74,7 +74,7 @@ object Alerts {
             prefs.sessionEnd = 0L
             Status.update(ctx)
             // الشاشة مقفولة أصلاً، أو انت في مكالمة = مفيش داعي للتنبيه
-            if (!ctx.getSystemService(android.os.PowerManager::class.java).isInteractive || Calls.inCall(ctx)) {
+            if (!ctx.getSystemService(android.os.PowerManager::class.java).isInteractive || Calls.inCall(ctx) || Nav.active()) {
                 done(); return
             }
         }
