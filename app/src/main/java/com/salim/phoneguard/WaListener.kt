@@ -109,6 +109,35 @@ class WaListener : NotificationListenerService() {
     private var screenRx: android.content.BroadcastReceiver? = null
 
     private var navOn = false
+    private val loopHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** كل 10 ثواني والشاشة مفتوحة: هل الخرايط قدامك؟ */
+    private val fgLoop = object : Runnable {
+        override fun run() {
+            checkMaps()
+            loopHandler.postDelayed(this, 10_000)
+        }
+    }
+
+    private fun startLoop() { loopHandler.removeCallbacks(fgLoop); loopHandler.post(fgLoop) }
+    private fun stopLoop() { loopHandler.removeCallbacks(fgLoop); Nav.mapsInFront = false }
+
+    private fun checkMaps() {
+        val inMaps = try { Nav.isMapsPkg(Nav.foregroundPkg(this)) } catch (_: Exception) { false }
+        if (inMaps && !Nav.mapsInFront) {
+            Usage.onScreenOff(this)
+            Bank.onScreenOff(this)
+            Nav.mapsInFront = true
+        } else if (!inMaps && Nav.mapsInFront) {
+            Nav.mapsInFront = false
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val km = getSystemService(android.app.KeyguardManager::class.java)
+            if (pm.isInteractive && !km.isKeyguardLocked) {
+                Usage.onUnlock(this)
+                Bank.onUnlock(this)
+            }
+        }
+    }
 
     override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {
         if (sbn != null && Nav.isNav(sbn) && !navOn) {
@@ -145,9 +174,9 @@ class WaListener : NotificationListenerService() {
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: android.content.Intent) {
                 when (i.action) {
-                    android.content.Intent.ACTION_USER_PRESENT -> { Usage.onUnlock(c); Bank.onUnlock(c) }
-                    android.content.Intent.ACTION_SCREEN_OFF -> { Usage.onScreenOff(c); Bank.onScreenOff(c) }
-                    android.content.Intent.ACTION_SCREEN_ON -> Usage.syncNow(c)
+                    android.content.Intent.ACTION_USER_PRESENT -> { Usage.onUnlock(c); Bank.onUnlock(c); startLoop() }
+                    android.content.Intent.ACTION_SCREEN_OFF -> { stopLoop(); Usage.onScreenOff(c); Bank.onScreenOff(c) }
+                    android.content.Intent.ACTION_SCREEN_ON -> { Usage.syncNow(c); startLoop() }
                 }
             }
         }
@@ -161,9 +190,11 @@ class WaListener : NotificationListenerService() {
             screenRx = r
         } catch (_: Exception) {}
         Usage.syncNow(this)
+        if (getSystemService(android.os.PowerManager::class.java).isInteractive) startLoop()
     }
 
     private fun unregisterScreen() {
+        stopLoop()
         screenRx?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         screenRx = null
     }

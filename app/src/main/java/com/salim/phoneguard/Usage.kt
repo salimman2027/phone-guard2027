@@ -15,10 +15,31 @@ data class DayRec(val day: String, val label: String, val usageSec: Long, val ta
  * وكمان عدد مرات التمديد والهدف اليومي.
  */
 object Usage {
-    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("usage", Context.MODE_PRIVATE)
+    /** اليوم بيبدأ من ساعة بداية التنبيهات (مثلاً 8 الصبح) مش من 12 بالليل */
+    @Volatile private var startHour = 0
+
+    fun refresh(ctx: Context) { startHour = Prefs(ctx).fromHour }
+
+    private fun sp(ctx: Context): android.content.SharedPreferences {
+        refresh(ctx)
+        return ctx.applicationContext.getSharedPreferences("usage", Context.MODE_PRIVATE)
+    }
+
+    /** بداية "اليوم" اللي الوقت t تبعه */
+    fun dayStart(t: Long = System.currentTimeMillis()): Long {
+        val c = Calendar.getInstance().apply {
+            timeInMillis = t
+            set(Calendar.HOUR_OF_DAY, startHour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (c.timeInMillis > t) c.add(Calendar.DAY_OF_YEAR, -1)
+        return c.timeInMillis
+    }
+
+    private fun nextDayStart(t: Long): Long =
+        Calendar.getInstance().apply { timeInMillis = dayStart(t); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
     private val keyFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
 
-    fun dayKey(t: Long = System.currentTimeMillis()): String = keyFmt.format(Date(t))
+    fun dayKey(t: Long = System.currentTimeMillis()): String = keyFmt.format(Date(dayStart(t)))
 
     /** الهدف اليومي بالدقايق */
     fun target(ctx: Context): Int = sp(ctx).getInt("target", 120)
@@ -26,7 +47,7 @@ object Usage {
 
     // ----- تتبع الشاشة -----
     fun onUnlock(ctx: Context) {
-        if (Nav.active()) return   // وقت الخرايط مش بيتحسب
+        if (Nav.free()) return   // وقت الخرايط مش بيتحسب
         val s = sp(ctx)
         if (s.getLong("start", 0L) == 0L) s.edit().putLong("start", System.currentTimeMillis()).apply()
     }
@@ -40,10 +61,7 @@ object Usage {
         var from = start
         val e = s.edit()
         while (from < now) {
-            val endOfDay = Calendar.getInstance().apply {
-                timeInMillis = from
-                set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
-            }.timeInMillis + 1
+            val endOfDay = nextDayStart(from)
             val to = minOf(now, endOfDay)
             val k = "u_${dayKey(from)}"
             val sec = ((to - from) / 1000).coerceIn(0, 24 * 3600L)
@@ -68,10 +86,7 @@ object Usage {
         var total = s.getLong("u_$today", 0L)
         val start = s.getLong("start", 0L)
         if (start > 0) {
-            val dayStart = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            total += ((System.currentTimeMillis() - maxOf(start, dayStart)) / 1000).coerceAtLeast(0)
+            total += ((System.currentTimeMillis() - maxOf(start, dayStart())) / 1000).coerceAtLeast(0)
         }
         return total
     }
@@ -96,7 +111,7 @@ object Usage {
         val s = sp(ctx)
         val k = dayKey(t)
         val usage = if (k == dayKey()) todaySec(ctx) else s.getLong("u_$k", 0L)
-        val label = SimpleDateFormat("EEEE d/M", Locale("ar")).format(Date(t))
+        val label = SimpleDateFormat("EEEE d/M", Locale("ar")).format(Date(dayStart(t)))
         return DayRec(k, label, usage, s.getInt("t_$k", target(ctx)), s.getInt("e_$k", 0), s.getInt("em_$k", 0))
     }
 

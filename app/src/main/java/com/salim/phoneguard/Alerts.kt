@@ -60,7 +60,7 @@ object Alerts {
         }
         Sound.vibrate(ctx, Sound.HOURLY_PATTERN)
         // برّه فترة الصوت: اهتزاز وإشعار بس
-        if (!test && (!prefs.isSoundHour() || Calls.inCall(ctx) || Nav.active())) {
+        if (!test && (!prefs.isSoundHour() || Calls.inCall(ctx) || Nav.free())) {
             Handler(Looper.getMainLooper()).postDelayed({ done() }, Sound.HOURLY_PATTERN.sum() + 500)
             return
         }
@@ -74,7 +74,7 @@ object Alerts {
             prefs.sessionEnd = 0L
             Status.update(ctx)
             // الشاشة مقفولة أصلاً، أو انت في مكالمة = مفيش داعي للتنبيه
-            if (!ctx.getSystemService(android.os.PowerManager::class.java).isInteractive || Calls.inCall(ctx) || Nav.active()) {
+            if (!ctx.getSystemService(android.os.PowerManager::class.java).isInteractive || Calls.inCall(ctx) || Nav.free()) {
                 done(); return
             }
         }
@@ -148,6 +148,16 @@ object Alerts {
             .setContentIntent(open)
             .setAutoCancel(true)
         if (withExtend) {
+            // أي لمسة على الإشعار (فتحه أو مسحه) تسكّت الصوت
+            val silenceOpen = PendingIntent.getActivity(
+                ctx, 7, Intent(ctx, MainActivity::class.java).putExtra("silence", true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val silenceSwipe = PendingIntent.getBroadcast(
+                ctx, 8, Intent(ctx, ExtendReceiver::class.java).putExtra("silence", true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            n.setContentIntent(silenceOpen).setDeleteIntent(silenceSwipe)
             for (m in listOf(10, 15, 30)) {
                 val i = Intent(ctx, ExtendReceiver::class.java).putExtra("m", m)
                 val pi = PendingIntent.getBroadcast(ctx, 50 + m, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -14,7 +14,10 @@ object Bank {
     private const val NOTIF_ID = 102
     private const val RESUME_WINDOW = 2 * 60_000L   // لو رجعت قبل دقيقتين المهلة تكمل عادي
 
-    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("bank", Context.MODE_PRIVATE)
+    private fun sp(ctx: Context): android.content.SharedPreferences {
+        Usage.refresh(ctx)
+        return ctx.applicationContext.getSharedPreferences("bank", Context.MODE_PRIVATE)
+    }
 
     /** الرصيد بالثواني (بيتصفّر كل يوم) */
     fun balanceSec(ctx: Context): Long {
@@ -45,7 +48,7 @@ object Bank {
 
     /** فتحت القفل: نكمل المهلة أو نحفظ الباقي رصيد */
     fun onUnlock(ctx: Context) {
-        if (Nav.active()) return   // الخرايط شغالة: المهلة تفضل واقفة
+        if (Nav.free()) return   // الخرايط شغالة: المهلة تفضل واقفة
         val s = sp(ctx)
         val rem = s.getLong("pausedRem", 0L)
         val at = s.getLong("pausedAt", 0L)
